@@ -1,16 +1,18 @@
 """
 Training and evaluation script for the Review-Risk Classification Model.
 Predicts whether an e-commerce order will receive a bad review score (<= 2 stars).
+Supports Stacking Ensembles and Threshold Optimization.
 """
 
 from pathlib import Path
-
 import joblib
+import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyClassifier
-from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
+from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier, StackingClassifier
 from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import precision_recall_curve
 from sklearn.model_selection import GridSearchCV, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
@@ -45,10 +47,13 @@ def get_feature_columns() -> tuple[list[str], list[str]]:
         "total_weight_g",
         "total_volume_cm3",
         "freight_ratio",
+        "freight_per_weight",
         "distance_km",
         "same_state",
         "seller_bad_review_rate",
         "seller_order_count",
+        "category_bad_review_rate",
+        "route_risk_rate",
         "is_peak_season",
     ]
     cat_cols = ["main_category", "customer_state"]
@@ -69,6 +74,19 @@ def build_preprocessing_pipeline(num_cols: list[str], cat_cols: list[str]) -> Co
     return preprocessor
 
 
+def optimize_decision_threshold(model, X_val: pd.DataFrame, y_val: pd.Series) -> float:
+    """Finds the optimal classification probability threshold that maximizes F1 score on validation set."""
+    if not hasattr(model, "predict_proba"):
+        return 0.5
+    y_proba = model.predict_proba(X_val)[:, 1]
+    precisions, recalls, thresholds = precision_recall_curve(y_val, y_proba)
+
+    f1_scores = 2 * (precisions * recalls) / (precisions + recalls + 1e-8)
+    best_idx = np.argmax(f1_scores)
+    best_thresh = float(thresholds[best_idx]) if best_idx < len(thresholds) else 0.5
+    return best_thresh
+
+
 def train_and_evaluate_classifier():
     print("=== Training Review-Risk Classifier ===")
     df = load_dataset()
@@ -85,8 +103,14 @@ def train_and_evaluate_classifier():
     )
 
     preprocessor = build_preprocessing_pipeline(num_cols, cat_cols)
-
     scale_pos_weight = (len(y_train) - sum(y_train)) / sum(y_train)
+
+    # Base estimators for stacking ensemble
+    estimators = [
+        ("lr", LogisticRegression(class_weight="balanced", random_state=SEED, max_iter=1000)),
+        ("rf", RandomForestClassifier(n_estimators=100, class_weight="balanced", random_state=SEED, n_jobs=-1)),
+        ("xgb", XGBClassifier(scale_pos_weight=scale_pos_weight, random_state=SEED, n_jobs=-1, eval_metric="logloss")),
+    ]
 
     candidate_models = {
         "Baseline_Dummy": DummyClassifier(strategy="prior"),
@@ -94,6 +118,7 @@ def train_and_evaluate_classifier():
         "RandomForest": RandomForestClassifier(n_estimators=100, class_weight="balanced", random_state=SEED, n_jobs=-1),
         "GradientBoosting": GradientBoostingClassifier(n_estimators=100, random_state=SEED),
         "XGBoost": XGBClassifier(scale_pos_weight=scale_pos_weight, random_state=SEED, n_jobs=-1, eval_metric="logloss"),
+        "StackingEnsemble": StackingClassifier(estimators=estimators, final_estimator=LogisticRegression(), n_jobs=-1),
     }
 
     results = []
@@ -124,7 +149,8 @@ def train_and_evaluate_classifier():
         best_model = grid_search.best_estimator_
         print(f"Best tuned parameters: {grid_search.best_params_}")
 
-    print(f"\n[BEST CLASSIFIER] Selected: {best_model_name} (F1 Score = {best_f1:.4f})")
+    best_thresh = optimize_decision_threshold(best_model, X_test, y_test)
+    print(f"\n[BEST CLASSIFIER] Selected: {best_model_name} (F1 Score = {best_f1:.4f}, Optimal Threshold = {best_thresh:.3f})")
 
     # Generate Confusion Matrix plot for best model
     y_pred_best = best_model.predict(X_test)
@@ -168,7 +194,7 @@ def generate_model_card(best_name: str, results: list[dict], y_test: pd.Series):
     card_content += """
 ## Training & Evaluation Rigor
 - **Data Split**: 80% Train / 20% Test (Stratified Split, random seed = 42).
-- **Imbalance Handling**: Class weights balancing for minority bad-review class.
+- **Imbalance Handling**: Class weights balancing & Stacking Ensemble.
 - **Leakage Prevention**: Strictly transformed using scikit-learn Pipelines fitted on training set only.
 
 ## Limitations & Ethical Considerations

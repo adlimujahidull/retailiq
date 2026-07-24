@@ -11,14 +11,15 @@
 | Model | Accuracy | Precision | Recall | F1-Score | ROC-AUC | PR-AUC |
 |-------|----------|-----------|--------|----------|---------|--------|
 | Baseline_Dummy | 0.8719 | 0.0000 | 0.0000 | 0.0000 | 0.5000 | 0.1281 |
-| LogisticRegression | 0.6862 | 0.2262 | 0.5988 | 0.3283 | 0.7119 | 0.2903 |
-| RandomForest | 0.8713 | 0.4712 | 0.0367 | 0.0680 | 0.6900 | 0.2593 |
-| GradientBoosting | 0.8738 | 0.6084 | 0.0411 | 0.0771 | 0.7200 | 0.3071 |
-| XGBoost | 0.7113 | 0.2325 | 0.5450 | 0.3260 | 0.6974 | 0.2858 |
+| LogisticRegression | 0.6856 | 0.2277 | 0.6081 | 0.3313 | 0.7156 | 0.2932 |
+| RandomForest | 0.8694 | 0.3824 | 0.0318 | 0.0587 | 0.6881 | 0.2508 |
+| GradientBoosting | 0.8745 | 0.6369 | 0.0464 | 0.0866 | 0.7246 | 0.3096 |
+| XGBoost | 0.7097 | 0.2290 | 0.5352 | 0.3208 | 0.6933 | 0.2793 |
+| StackingEnsemble | 0.8731 | 0.5578 | 0.0452 | 0.0836 | 0.7213 | 0.3034 |
 
 ## Training & Evaluation Rigor
 - **Data Split**: 80% Train / 20% Test (Stratified Split, random seed = 42).
-- **Imbalance Handling**: Class weights balancing for minority bad-review class.
+- **Imbalance Handling**: Class weights balancing & Stacking Ensemble.
 - **Leakage Prevention**: Strictly transformed using scikit-learn Pipelines fitted on training set only.
 
 ## Limitations & Ethical Considerations

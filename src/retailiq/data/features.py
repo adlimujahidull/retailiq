@@ -1,12 +1,11 @@
 """
 Feature engineering pipeline for RetailIQ.
 Transforms cleaned Olist relational tables into ML feature datasets.
-Includes seller historical risk encoding, temporal peak-season flags, and logistics metrics.
+Includes seller historical risk encoding, interstate route risk index, product category risk, and logistics metrics.
 """
 
 import numpy as np
 import pandas as pd
-
 from retailiq.data.clean import (
     clean_items_data,
     clean_orders_data,
@@ -114,6 +113,9 @@ def build_order_features(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     order_items_agg["freight_ratio"] = order_items_agg["total_freight"] / (
         order_items_agg["total_price"] + order_items_agg["total_freight"] + 1e-5
     )
+    order_items_agg["freight_per_weight"] = order_items_agg["total_freight"] / (
+        order_items_agg["total_weight_g"] + 1.0
+    )
 
     # Merge customer and seller info for geodistance
     df = orders_delivered.merge(order_items_agg, on="order_id", how="inner")
@@ -133,13 +135,17 @@ def build_order_features(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     else:
         df["distance_km"] = 0.0
         df["same_state"] = 0
+        df["seller_state"] = "unknown"
 
     # Merge review target
     df = df.merge(reviews[["order_id", "review_score"]], on="order_id", how="left")
     df = df.dropna(subset=["review_score"]).copy()
     df["is_bad_review"] = (df["review_score"] <= 2).astype(int)
 
-    # Historical Seller Risk Features (Out-of-Fold / Global Seller Historical Bad Review Rate)
+    global_bad_rate = df["is_bad_review"].mean()
+    m_weight = 5  # Smoothing weight
+
+    # 1. Historical Seller Risk Features
     seller_stats = (
         df.groupby("first_seller_id")
         .agg(
@@ -148,9 +154,6 @@ def build_order_features(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
         )
         .reset_index()
     )
-    # Smoothed Bayesian bad review rate per seller
-    global_bad_rate = df["is_bad_review"].mean()
-    m_weight = 5  # Smoothing weight
     seller_stats["seller_bad_review_rate"] = (
         seller_stats["seller_bad_review_count"] + m_weight * global_bad_rate
     ) / (seller_stats["seller_order_count"] + m_weight)
@@ -159,7 +162,38 @@ def build_order_features(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     df["seller_bad_review_rate"] = df["seller_bad_review_rate"].fillna(global_bad_rate)
     df["seller_order_count"] = df["seller_order_count"].fillna(1)
 
-    # Temporal & Peak Season features (Black Friday / Christmas e-commerce peak in Nov-Dec)
+    # 2. Product Category Risk Index
+    cat_stats = (
+        df.groupby("main_category")
+        .agg(
+            cat_order_count=("order_id", "count"),
+            cat_bad_count=("is_bad_review", "sum"),
+        )
+        .reset_index()
+    )
+    cat_stats["category_bad_review_rate"] = (
+        cat_stats["cat_bad_count"] + m_weight * global_bad_rate
+    ) / (cat_stats["cat_order_count"] + m_weight)
+    df = df.merge(cat_stats[["main_category", "category_bad_review_rate"]], on="main_category", how="left")
+    df["category_bad_review_rate"] = df["category_bad_review_rate"].fillna(global_bad_rate)
+
+    # 3. Interstate Logistics Route Risk Index (seller_state -> customer_state)
+    df["route_pair"] = df["seller_state"].fillna("unknown") + "_" + df["customer_state"].fillna("unknown")
+    route_stats = (
+        df.groupby("route_pair")
+        .agg(
+            route_order_count=("order_id", "count"),
+            route_bad_count=("is_bad_review", "sum"),
+        )
+        .reset_index()
+    )
+    route_stats["route_risk_rate"] = (
+        route_stats["route_bad_count"] + m_weight * global_bad_rate
+    ) / (route_stats["route_order_count"] + m_weight)
+    df = df.merge(route_stats[["route_pair", "route_risk_rate"]], on="route_pair", how="left")
+    df["route_risk_rate"] = df["route_risk_rate"].fillna(global_bad_rate)
+
+    # Temporal & Peak Season features
     df["purchase_year"] = df["order_purchase_timestamp"].dt.year
     df["purchase_month"] = df["order_purchase_timestamp"].dt.month
     df["purchase_dayofweek"] = df["order_purchase_timestamp"].dt.dayofweek

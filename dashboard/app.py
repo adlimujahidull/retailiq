@@ -4,7 +4,6 @@ Streamlit Dashboard for RetailIQ Operations & ML Insights.
 
 import os
 from pathlib import Path
-
 import requests
 import streamlit as st
 
@@ -111,6 +110,7 @@ with tab1:
         is_peak_season = st.checkbox("Ordered During Peak Season (Nov-Dec)?", value=(def_peak == 1))
 
     freight_ratio = total_freight / (total_price + total_freight + 1e-5)
+    freight_per_weight = total_freight / (800.0 + 1.0)
 
     if st.button("🔍 Predict Order Risk & Generate AI Insights", type="primary"):
         order_payload = {
@@ -124,10 +124,13 @@ with tab1:
             "total_weight_g": 800.0,
             "total_volume_cm3": 3000.0,
             "freight_ratio": float(freight_ratio),
+            "freight_per_weight": float(freight_per_weight),
             "distance_km": float(distance_km),
             "same_state": 1 if same_state else 0,
             "seller_bad_review_rate": float(seller_bad_review_rate),
             "seller_order_count": 15,
+            "category_bad_review_rate": 0.128,
+            "route_risk_rate": 0.128,
             "is_peak_season": 1 if is_peak_season else 0,
             "main_category": main_category,
             "customer_state": customer_state,
@@ -204,10 +207,13 @@ with tab2:
             "total_weight_g": float(r_weight),
             "total_volume_cm3": 4000.0,
             "freight_ratio": 0.14,
+            "freight_per_weight": 25.0 / (float(r_weight) + 1.0),
             "distance_km": float(r_dist),
             "same_state": 0,
             "seller_bad_review_rate": 0.12,
             "seller_order_count": 10,
+            "category_bad_review_rate": 0.128,
+            "route_risk_rate": 0.128,
             "is_peak_season": 0,
             "main_category": r_cat,
             "customer_state": "RJ",
