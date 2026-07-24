@@ -3,6 +3,7 @@ End-to-End Live Model Inference verification script.
 """
 
 from fastapi.testclient import TestClient
+
 from retailiq.api.main import app
 
 

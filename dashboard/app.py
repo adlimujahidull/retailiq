@@ -3,6 +3,7 @@ Streamlit Dashboard for RetailIQ Operations & ML Insights.
 """
 
 import os
+
 import requests
 import streamlit as st
 
@@ -135,7 +136,7 @@ with tab1:
                     )
                 else:
                     st.markdown(
-                        f'<div class="risk-low">✅ <b>LOW RISK:</b> Order metrics indicate healthy customer satisfaction probability.</div>',
+                        '<div class="risk-low">✅ <b>LOW RISK:</b> Order metrics indicate healthy customer satisfaction probability.</div>',
                         unsafe_allow_html=True,
                     )
 

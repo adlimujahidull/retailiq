@@ -4,6 +4,7 @@ Predicts whether an e-commerce order will receive a bad review score (<= 2 stars
 """
 
 from pathlib import Path
+
 import joblib
 import pandas as pd
 from sklearn.compose import ColumnTransformer
@@ -14,7 +15,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-from retailiq.config import FIGURES_DIR, MODELS_DIR, PROCESSED_DATA_DIR, SEED
+from retailiq.config import MODELS_DIR, PROCESSED_DATA_DIR, SEED
 from retailiq.models.evaluate import (
     compute_shap_explanations,
     evaluate_classifier_performance,
@@ -132,7 +133,7 @@ def train_and_evaluate_classifier():
 
 def generate_model_card(best_name: str, results: list[dict], y_test: pd.Series):
     """Generates Markdown Model Card for governance and portfolio transparency."""
-    card_content = f"""# Model Card — Review-Risk Classification Model (RetailIQ)
+    card_content = rf"""# Model Card — Review-Risk Classification Model (RetailIQ)
 
 ## Model Overview
 - **Model Type**: Binary Classifier ({best_name})
@@ -148,7 +149,7 @@ def generate_model_card(best_name: str, results: list[dict], y_test: pd.Series):
     for res in results:
         card_content += f"| {res['model_name']} | {res['accuracy']:.4f} | {res['precision']:.4f} | {res['recall']:.4f} | {res['f1']:.4f} | {res['roc_auc']:.4f} | {res['pr_auc']:.4f} |\n"
 
-    card_content += f"""
+    card_content += """
 ## Training & Evaluation Rigor
 - **Data Split**: 80% Train / 20% Test (Stratified Split, random seed = 42).
 - **Imbalance Handling**: Class weights balancing for minority bad-review class.

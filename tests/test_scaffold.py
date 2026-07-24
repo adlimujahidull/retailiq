@@ -3,7 +3,7 @@ Basic scaffold test to verify package structure and config paths.
 """
 
 from retailiq import __version__
-from retailiq.config import DATA_DIR, MODELS_DIR, RAW_DATA_DIR, PROCESSED_DATA_DIR
+from retailiq.config import DATA_DIR, MODELS_DIR, PROCESSED_DATA_DIR, RAW_DATA_DIR
 
 
 def test_package_version():

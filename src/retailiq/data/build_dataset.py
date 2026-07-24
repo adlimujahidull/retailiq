@@ -3,6 +3,7 @@ Build dataset script to process raw Olist CSVs into parquet feature stores in da
 """
 
 import sys
+
 from retailiq.config import PROCESSED_DATA_DIR, RAW_DATA_DIR
 from retailiq.data.download_olist import ensure_olist_dataset
 from retailiq.data.features import build_order_features, build_rfm_features

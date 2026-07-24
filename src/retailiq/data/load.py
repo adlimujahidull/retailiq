@@ -3,8 +3,10 @@ Data ingestion module using DuckDB and pandas to load Olist CSV datasets.
 """
 
 from pathlib import Path
+
 import duckdb
 import pandas as pd
+
 from retailiq.config import OLIST_FILES, RAW_DATA_DIR
 
 

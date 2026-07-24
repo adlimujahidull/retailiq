@@ -3,11 +3,9 @@ Training and evaluation script for the Delivery-Time Regression Model.
 Predicts actual delivery duration in days.
 """
 
-from pathlib import Path
 import joblib
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 import seaborn as sns
 from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyRegressor
@@ -18,7 +16,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-from retailiq.config import FIGURES_DIR, MODELS_DIR, PROCESSED_DATA_DIR, SEED
+from retailiq.config import FIGURES_DIR, MODELS_DIR, SEED
 from retailiq.models.train_classifier import get_feature_columns, load_dataset
 
 

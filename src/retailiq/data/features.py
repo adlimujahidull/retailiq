@@ -5,7 +5,7 @@ Transforms cleaned Olist relational tables into ML feature datasets.
 
 import numpy as np
 import pandas as pd
-from retailiq.config import PROCESSED_DATA_DIR, SEED
+
 from retailiq.data.clean import (
     clean_items_data,
     clean_orders_data,
@@ -121,7 +121,7 @@ def build_order_features(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     if "geolocation" in tables:
         geo = prepare_geolocation_mapping(tables["geolocation"])
         df = df.merge(geo.rename(columns={"lat": "cust_lat", "lng": "cust_lng"}), left_on="customer_zip_code_prefix", right_on="geolocation_zip_code_prefix", how="left")
-        
+
         sellers_geo = sellers.merge(geo.rename(columns={"lat": "seller_lat", "lng": "seller_lng"}), left_on="seller_zip_code_prefix", right_on="geolocation_zip_code_prefix", how="left")
         df = df.merge(sellers_geo[["seller_id", "seller_state", "seller_lat", "seller_lng"]], left_on="first_seller_id", right_on="seller_id", how="left")
 

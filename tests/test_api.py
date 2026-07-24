@@ -3,6 +3,7 @@ Unit tests for FastAPI endpoints using TestClient.
 """
 
 from fastapi.testclient import TestClient
+
 from retailiq.api.main import app
 
 client = TestClient(app)

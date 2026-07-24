@@ -3,7 +3,6 @@ Unit tests for data pipeline cleaning and feature engineering functions.
 """
 
 import pandas as pd
-import pytest
 
 from retailiq.data.clean import clean_orders_data, clean_reviews_data
 from retailiq.data.features import haversine_distance_km

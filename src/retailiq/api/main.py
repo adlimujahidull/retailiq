@@ -3,6 +3,7 @@ FastAPI application serving RetailIQ Machine Learning & AI models.
 """
 
 from contextlib import asynccontextmanager
+
 import joblib
 import numpy as np
 import pandas as pd
@@ -113,7 +114,7 @@ def predict_review_risk(request: OrderPredictRequest):
             risk_level=risk,
         )
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Inference error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Inference error: {e!s}")
 
 
 @app.post("/predict/delivery-time", response_model=DeliveryTimeResponse, tags=["Inference"])
@@ -129,7 +130,7 @@ def predict_delivery_time(request: OrderPredictRequest):
         predicted_days = float(reg.predict(input_df)[0])
         return DeliveryTimeResponse(predicted_delivery_days=round(max(0.1, predicted_days), 2))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Inference error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Inference error: {e!s}")
 
 
 @app.post("/segment/customer", response_model=CustomerSegmentResponse, tags=["Inference"])
@@ -153,7 +154,7 @@ def segment_customer(request: CustomerSegmentRequest):
 
         return CustomerSegmentResponse(cluster_id=cluster_id, segment_name=segment_name)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Segmentation error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Segmentation error: {e!s}")
 
 
 @app.post("/explain", response_model=LLMExplanationResponse, tags=["AI Explainer"])

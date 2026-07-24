@@ -5,6 +5,7 @@ Utility to locate, download, or generate the Olist Brazilian E-Commerce dataset 
 import shutil
 import zipfile
 from pathlib import Path
+
 import requests
 
 from retailiq.config import OLIST_FILES, RAW_DATA_DIR
@@ -49,13 +50,12 @@ def download_and_extract_olist(raw_dir: Path = RAW_DATA_DIR) -> bool:
             response = requests.get(url, stream=True, timeout=10)
             if response.status_code == 200:
                 with open(zip_path, "wb") as f:
-                    for chunk in response.iter_content(chunk_size=16384):
-                        f.write(chunk)
-                
+                    f.writelines(response.iter_content(chunk_size=16384))
+
                 print("Extracting zip archive...")
                 with zipfile.ZipFile(zip_path, "r") as zip_ref:
                     zip_ref.extractall(raw_dir)
-                
+
                 zip_path.unlink(missing_ok=True)
                 print("Dataset downloaded and extracted successfully!")
                 return True

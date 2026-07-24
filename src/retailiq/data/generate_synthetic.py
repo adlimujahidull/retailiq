@@ -4,8 +4,10 @@ Creates synthetic Olist relational CSV tables in data/raw/ matching realistic sc
 """
 
 from datetime import datetime, timedelta
+
 import numpy as np
 import pandas as pd
+
 from retailiq.config import OLIST_FILES, RAW_DATA_DIR, SEED
 
 

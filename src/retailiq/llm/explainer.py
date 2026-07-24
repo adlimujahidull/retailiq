@@ -4,7 +4,6 @@ Translates model outputs and feature drivers into natural language explanations 
 """
 
 import os
-import pandas as pd
 
 
 def generate_explanation_rule_based(prediction_type: str, probability: float, order_details: dict) -> tuple[str, str]:
