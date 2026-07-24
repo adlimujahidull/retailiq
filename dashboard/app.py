@@ -1,0 +1,232 @@
+"""
+Streamlit Dashboard for RetailIQ Operations & ML Insights.
+"""
+
+import os
+import requests
+import streamlit as st
+
+API_URL = os.environ.get("API_URL", "http://localhost:8000")
+
+st.set_page_config(
+    page_title="RetailIQ — E-Commerce ML & AI Platform",
+    page_icon="🛍️",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+# Styling
+st.markdown(
+    """
+    <style>
+    .main-header {
+        font-size: 2.2rem;
+        font-weight: 700;
+        color: #1E293B;
+        margin-bottom: 0.5rem;
+    }
+    .sub-header {
+        font-size: 1.1rem;
+        color: #64748B;
+        margin-bottom: 2rem;
+    }
+    .metric-card {
+        background-color: #F8FAFC;
+        border: 1px solid #E2E8F0;
+        border-radius: 8px;
+        padding: 1.2rem;
+        text-align: center;
+    }
+    .risk-high {
+        background-color: #FEF2F2;
+        border-left: 5px solid #EF4444;
+        padding: 1rem;
+        border-radius: 4px;
+    }
+    .risk-low {
+        background-color: #F0FDF4;
+        border-left: 5px solid #22C55E;
+        padding: 1rem;
+        border-radius: 4px;
+    }
+    </style>
+""",
+    unsafe_allow_html=True,
+)
+
+st.markdown('<div class="main-header">🛍️ RetailIQ Platform</div>', unsafe_allow_html=True)
+st.markdown(
+    '<div class="sub-header">End-to-End Machine Learning & AI Intelligence for E-Commerce Operations</div>',
+    unsafe_allow_html=True,
+)
+
+# Navigation Tabs
+tab1, tab2, tab3, tab4 = st.tabs(
+    [
+        "⚠️ Order Review-Risk Predictor",
+        "🚚 Delivery Time Estimator",
+        "🎯 Customer Segmentation",
+        "📊 System Architecture & Metrics",
+    ]
+)
+
+with tab1:
+    st.subheader("Predict Order Bad-Review Risk (Classification & AI Explanation)")
+    st.write("Fill in incoming order details to assess risk of customer receiving $\\le 2$ star review.")
+
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        total_price = st.number_input("Total Order Price (BRL)", min_value=1.0, value=120.0, step=10.0)
+        total_freight = st.number_input("Total Freight Value (BRL)", min_value=0.0, value=22.5, step=2.0)
+        distance_km = st.slider("Seller-Customer Distance (km)", 5.0, 3000.0, 450.0)
+
+    with col2:
+        delivery_days_est = st.number_input("Estimated Delivery Days", min_value=1.0, value=15.0, step=1.0)
+        approval_hours = st.number_input("Approval Duration (Hours)", min_value=0.0, value=1.5, step=0.5)
+        num_items = st.number_input("Total Item Count", min_value=1, value=1, step=1)
+
+    with col3:
+        main_category = st.selectbox(
+            "Product Category",
+            ["health_beauty", "bed_bath_table", "sports_leisure", "computers_accessories", "furniture_decor", "watches_gifts"],
+        )
+        customer_state = st.selectbox("Customer State", ["SP", "RJ", "MG", "RS", "PR", "BA", "SC"])
+        same_state = st.checkbox("Seller & Buyer in Same State?", value=False)
+
+    freight_ratio = total_freight / (total_price + total_freight + 1e-5)
+
+    if st.button("🔍 Predict Order Risk & Generate AI Insights", type="primary"):
+        order_payload = {
+            "delivery_days_estimated": float(delivery_days_est),
+            "approval_hours": float(approval_hours),
+            "num_items": int(num_items),
+            "num_unique_products": int(num_items),
+            "num_sellers": 1,
+            "total_price": float(total_price),
+            "total_freight": float(total_freight),
+            "total_weight_g": 800.0,
+            "total_volume_cm3": 3000.0,
+            "freight_ratio": float(freight_ratio),
+            "distance_km": float(distance_km),
+            "same_state": 1 if same_state else 0,
+            "main_category": main_category,
+            "customer_state": customer_state,
+        }
+
+        try:
+            res = requests.post(f"{API_URL}/predict/review-risk", json=order_payload, timeout=5)
+            if res.status_code == 200:
+                data = res.json()
+                proba = data["bad_review_probability"]
+                risk_level = data["risk_level"]
+
+                st.divider()
+                st.markdown("### Risk Analysis Output")
+
+                mcol1, mcol2, mcol3 = st.columns(3)
+                mcol1.metric("Bad Review Probability", f"{proba:.1%}")
+                mcol2.metric("Risk Flag", risk_level)
+                mcol3.metric("Freight Ratio", f"{freight_ratio:.1%}")
+
+                if risk_level == "HIGH":
+                    st.markdown(
+                        f'<div class="risk-high">⚠️ <b>HIGH RISK DETECTED:</b> Probability of negative review is {proba:.1%}.</div>',
+                        unsafe_allow_html=True,
+                    )
+                else:
+                    st.markdown(
+                        f'<div class="risk-low">✅ <b>LOW RISK:</b> Order metrics indicate healthy customer satisfaction probability.</div>',
+                        unsafe_allow_html=True,
+                    )
+
+                # Fetch AI Explanation
+                exp_res = requests.post(
+                    f"{API_URL}/explain",
+                    json={
+                        "prediction_type": "review_risk",
+                        "bad_review_probability": proba,
+                        "order_details": order_payload,
+                    },
+                    timeout=5,
+                )
+
+                if exp_res.status_code == 200:
+                    exp_data = exp_res.json()
+                    st.subheader("💡 AI Agent Narrative & Recommended CS Action")
+                    st.info(f"**Explanation:** {exp_data['explanation']}")
+                    st.success(f"**Recommended Action:** {exp_data['recommended_action']}")
+            else:
+                st.error(f"API Error ({res.status_code}): {res.text}")
+        except Exception as e:
+            st.error(f"Could not connect to API server at {API_URL}: {e}")
+
+with tab2:
+    st.subheader("Delivery Duration Estimator (Regression)")
+    st.write("Predict actual shipping delivery duration in days using logistics & location variables.")
+
+    r_col1, r_col2 = st.columns(2)
+    with r_col1:
+        r_dist = st.slider("Distance (km)", 5.0, 3000.0, 650.0, key="r_dist")
+        r_weight = st.number_input("Package Weight (grams)", min_value=50.0, value=1200.0, step=100.0)
+    with r_col2:
+        r_est = st.number_input("Carrier Estimated Days", min_value=1.0, value=18.0, step=1.0, key="r_est")
+        r_cat = st.selectbox("Product Category ", ["health_beauty", "bed_bath_table", "computers_accessories"], key="r_cat")
+
+    if st.button("🚚 Estimate Delivery Days"):
+        reg_payload = {
+            "delivery_days_estimated": float(r_est),
+            "approval_hours": 2.0,
+            "num_items": 1,
+            "num_unique_products": 1,
+            "num_sellers": 1,
+            "total_price": 150.0,
+            "total_freight": 25.0,
+            "total_weight_g": float(r_weight),
+            "total_volume_cm3": 4000.0,
+            "freight_ratio": 0.14,
+            "distance_km": float(r_dist),
+            "same_state": 0,
+            "main_category": r_cat,
+            "customer_state": "RJ",
+        }
+        try:
+            res = requests.post(f"{API_URL}/predict/delivery-time", json=reg_payload, timeout=5)
+            if res.status_code == 200:
+                days = res.json()["predicted_delivery_days"]
+                st.success(f"📦 Predicted Delivery Duration: **{days} Days** (Carrier Estimated: {r_est} Days)")
+            else:
+                st.error(f"API Error: {res.text}")
+        except Exception as e:
+            st.error(f"Error connecting to API: {e}")
+
+with tab3:
+    st.subheader("RFM Customer Segmentation Engine (K-Means)")
+
+    c_col1, c_col2, c_col3 = st.columns(3)
+    recency = c_col1.number_input("Recency (Days since last purchase)", min_value=1, value=45)
+    frequency = c_col2.number_input("Frequency (Total Orders)", min_value=1, value=3)
+    monetary = c_col3.number_input("Monetary Value (Total BRL Spent)", min_value=10.0, value=450.0)
+
+    if st.button("🎯 Segment Customer"):
+        rfm_payload = {"recency": float(recency), "frequency": int(frequency), "monetary": float(monetary)}
+        try:
+            res = requests.post(f"{API_URL}/segment/customer", json=rfm_payload, timeout=5)
+            if res.status_code == 200:
+                seg_data = res.json()
+                st.balloons()
+                st.success(f"Customer Cluster #{seg_data['cluster_id']}: **{seg_data['segment_name']}**")
+            else:
+                st.error(f"API Error: {res.text}")
+        except Exception as e:
+            st.error(f"Error connecting to API: {e}")
+
+with tab4:
+    st.subheader("System Architecture & Governance")
+    st.markdown(
+        """
+    - **Dataset**: Olist Brazilian E-Commerce (~99k orders)
+    - **Models**: Scikit-Learn Pipelines (Classification, Regression, K-Means Clustering)
+    - **Serving**: FastAPI REST API + Pydantic Schema Validation
+    - **Governance**: Stratified Cross-Validation, SHAP feature importance, model cards.
+    """
+    )
