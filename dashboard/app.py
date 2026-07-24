@@ -3,11 +3,13 @@ Streamlit Dashboard for RetailIQ Operations & ML Insights.
 """
 
 import os
+from pathlib import Path
 
 import requests
 import streamlit as st
 
 API_URL = os.environ.get("API_URL", "http://localhost:8000")
+FIGURES_DIR = Path(__file__).resolve().parent.parent / "reports" / "figures"
 
 st.set_page_config(
     page_title="RetailIQ — E-Commerce ML & AI Platform",
@@ -29,14 +31,7 @@ st.markdown(
     .sub-header {
         font-size: 1.1rem;
         color: #64748B;
-        margin-bottom: 2rem;
-    }
-    .metric-card {
-        background-color: #F8FAFC;
-        border: 1px solid #E2E8F0;
-        border-radius: 8px;
-        padding: 1.2rem;
-        text-align: center;
+        margin-bottom: 1.5rem;
     }
     .risk-high {
         background-color: #FEF2F2;
@@ -61,13 +56,32 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+# Session State Preset Initialization
+if "preset" not in st.session_state:
+    st.session_state.preset = "standard"
+
+# Preset selection buttons
+p_col1, p_col2, p_col3 = st.columns([1, 1, 4])
+if p_col1.button("⚡ Load High-Risk Sample Order"):
+    st.session_state.preset = "high_risk"
+if p_col2.button("✅ Load Low-Risk Sample Order"):
+    st.session_state.preset = "low_risk"
+
+# Default values based on preset
+if st.session_state.preset == "high_risk":
+    def_price, def_freight, def_dist, def_est, def_app, def_items = 280.0, 65.0, 1850.0, 24.0, 12.0, 3
+elif st.session_state.preset == "low_risk":
+    def_price, def_freight, def_dist, def_est, def_app, def_items = 110.0, 12.0, 120.0, 7.0, 0.5, 1
+else:
+    def_price, def_freight, def_dist, def_est, def_app, def_items = 150.0, 22.5, 450.0, 15.0, 1.5, 1
+
 # Navigation Tabs
 tab1, tab2, tab3, tab4 = st.tabs(
     [
         "⚠️ Order Review-Risk Predictor",
         "🚚 Delivery Time Estimator",
         "🎯 Customer Segmentation",
-        "📊 System Architecture & Metrics",
+        "📊 Visual Analytics & Model Cards",
     ]
 )
 
@@ -77,14 +91,14 @@ with tab1:
 
     col1, col2, col3 = st.columns(3)
     with col1:
-        total_price = st.number_input("Total Order Price (BRL)", min_value=1.0, value=120.0, step=10.0)
-        total_freight = st.number_input("Total Freight Value (BRL)", min_value=0.0, value=22.5, step=2.0)
-        distance_km = st.slider("Seller-Customer Distance (km)", 5.0, 3000.0, 450.0)
+        total_price = st.number_input("Total Order Price (BRL)", min_value=1.0, value=def_price, step=10.0)
+        total_freight = st.number_input("Total Freight Value (BRL)", min_value=0.0, value=def_freight, step=2.0)
+        distance_km = st.slider("Seller-Customer Distance (km)", 5.0, 3000.0, def_dist)
 
     with col2:
-        delivery_days_est = st.number_input("Estimated Delivery Days", min_value=1.0, value=15.0, step=1.0)
-        approval_hours = st.number_input("Approval Duration (Hours)", min_value=0.0, value=1.5, step=0.5)
-        num_items = st.number_input("Total Item Count", min_value=1, value=1, step=1)
+        delivery_days_est = st.number_input("Estimated Delivery Days", min_value=1.0, value=def_est, step=1.0)
+        approval_hours = st.number_input("Approval Duration (Hours)", min_value=0.0, value=def_app, step=0.5)
+        num_items = st.number_input("Total Item Count", min_value=1, value=def_items, step=1)
 
     with col3:
         main_category = st.selectbox(
@@ -92,7 +106,7 @@ with tab1:
             ["health_beauty", "bed_bath_table", "sports_leisure", "computers_accessories", "furniture_decor", "watches_gifts"],
         )
         customer_state = st.selectbox("Customer State", ["SP", "RJ", "MG", "RS", "PR", "BA", "SC"])
-        same_state = st.checkbox("Seller & Buyer in Same State?", value=False)
+        same_state = st.checkbox("Seller & Buyer in Same State?", value=(st.session_state.preset == "low_risk"))
 
     freight_ratio = total_freight / (total_price + total_freight + 1e-5)
 
@@ -222,12 +236,22 @@ with tab3:
             st.error(f"Error connecting to API: {e}")
 
 with tab4:
-    st.subheader("System Architecture & Governance")
-    st.markdown(
-        """
-    - **Dataset**: Olist Brazilian E-Commerce (~99k orders)
-    - **Models**: Scikit-Learn Pipelines (Classification, Regression, K-Means Clustering)
-    - **Serving**: FastAPI REST API + Pydantic Schema Validation
-    - **Governance**: Stratified Cross-Validation, SHAP feature importance, model cards.
-    """
-    )
+    st.subheader("Visual Analytics & Model Governance")
+    vcol1, vcol2 = st.columns(2)
+
+    cm_img = list(FIGURES_DIR.glob("confusion_matrix_*.png"))
+    if cm_img:
+        vcol1.image(str(cm_img[0]), caption="Classification Confusion Matrix", use_container_width=True)
+
+    shap_img = list(FIGURES_DIR.glob("shap_summary_*.png"))
+    if shap_img:
+        vcol2.image(str(shap_img[0]), caption="SHAP Feature Importance Driver Analysis", use_container_width=True)
+
+    vcol3, vcol4 = st.columns(2)
+    res_img = list(FIGURES_DIR.glob("residual_plot_*.png"))
+    if res_img:
+        vcol3.image(str(res_img[0]), caption="Delivery Duration Residual Distribution", use_container_width=True)
+
+    cluster_img = FIGURES_DIR / "cluster_rfm_profiles.png"
+    if cluster_img.exists():
+        vcol4.image(str(cluster_img), caption="K-Means RFM Segment Profiles", use_container_width=True)

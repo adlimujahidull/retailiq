@@ -11,9 +11,10 @@ from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import GridSearchCV, train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from xgboost import XGBClassifier
 
 from retailiq.config import MODELS_DIR, PROCESSED_DATA_DIR, SEED
 from retailiq.models.evaluate import (
@@ -82,11 +83,15 @@ def train_and_evaluate_classifier():
 
     preprocessor = build_preprocessing_pipeline(num_cols, cat_cols)
 
+    # Scale positive class weight for imbalanced target (~12.8% positive class)
+    scale_pos_weight = (len(y_train) - sum(y_train)) / sum(y_train)
+
     candidate_models = {
         "Baseline_Dummy": DummyClassifier(strategy="prior"),
         "LogisticRegression": LogisticRegression(class_weight="balanced", random_state=SEED, max_iter=1000),
         "RandomForest": RandomForestClassifier(n_estimators=100, class_weight="balanced", random_state=SEED, n_jobs=-1),
         "GradientBoosting": GradientBoostingClassifier(n_estimators=100, random_state=SEED),
+        "XGBoost": XGBClassifier(scale_pos_weight=scale_pos_weight, random_state=SEED, n_jobs=-1, eval_metric="logloss"),
     }
 
     results = []
@@ -107,6 +112,15 @@ def train_and_evaluate_classifier():
             best_f1 = metrics["f1"]
             best_model = pipeline
             best_model_name = name
+
+    # Hyperparameter Tuning on best performing candidate
+    print(f"\nPerforming Hyperparameter Tuning for {best_model_name}...")
+    if best_model_name == "LogisticRegression":
+        param_grid = {"classifier__C": [0.1, 1.0, 10.0]}
+        grid_search = GridSearchCV(best_model, param_grid, cv=3, scoring="f1", n_jobs=-1)
+        grid_search.fit(X_train, y_train)
+        best_model = grid_search.best_estimator_
+        print(f"Best tuned parameters: {grid_search.best_params_}")
 
     print(f"\n[BEST CLASSIFIER] Selected: {best_model_name} (F1 Score = {best_f1:.4f})")
 
