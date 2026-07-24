@@ -69,11 +69,11 @@ if p_col2.button("✅ Load Low-Risk Sample Order"):
 
 # Default values based on preset
 if st.session_state.preset == "high_risk":
-    def_price, def_freight, def_dist, def_est, def_app, def_items = 280.0, 65.0, 1850.0, 24.0, 12.0, 3
+    def_price, def_freight, def_dist, def_est, def_app, def_items, def_srisk, def_peak = 280.0, 65.0, 1850.0, 24.0, 12.0, 3, 0.35, 1
 elif st.session_state.preset == "low_risk":
-    def_price, def_freight, def_dist, def_est, def_app, def_items = 110.0, 12.0, 120.0, 7.0, 0.5, 1
+    def_price, def_freight, def_dist, def_est, def_app, def_items, def_srisk, def_peak = 110.0, 12.0, 120.0, 7.0, 0.5, 1, 0.05, 0
 else:
-    def_price, def_freight, def_dist, def_est, def_app, def_items = 150.0, 22.5, 450.0, 15.0, 1.5, 1
+    def_price, def_freight, def_dist, def_est, def_app, def_items, def_srisk, def_peak = 150.0, 22.5, 450.0, 15.0, 1.5, 1, 0.12, 0
 
 # Navigation Tabs
 tab1, tab2, tab3, tab4 = st.tabs(
@@ -107,6 +107,8 @@ with tab1:
         )
         customer_state = st.selectbox("Customer State", ["SP", "RJ", "MG", "RS", "PR", "BA", "SC"])
         same_state = st.checkbox("Seller & Buyer in Same State?", value=(st.session_state.preset == "low_risk"))
+        seller_bad_review_rate = st.slider("Seller Historical Bad Review Rate", 0.0, 1.0, def_srisk)
+        is_peak_season = st.checkbox("Ordered During Peak Season (Nov-Dec)?", value=(def_peak == 1))
 
     freight_ratio = total_freight / (total_price + total_freight + 1e-5)
 
@@ -124,6 +126,9 @@ with tab1:
             "freight_ratio": float(freight_ratio),
             "distance_km": float(distance_km),
             "same_state": 1 if same_state else 0,
+            "seller_bad_review_rate": float(seller_bad_review_rate),
+            "seller_order_count": 15,
+            "is_peak_season": 1 if is_peak_season else 0,
             "main_category": main_category,
             "customer_state": customer_state,
         }
@@ -201,6 +206,9 @@ with tab2:
             "freight_ratio": 0.14,
             "distance_km": float(r_dist),
             "same_state": 0,
+            "seller_bad_review_rate": 0.12,
+            "seller_order_count": 10,
+            "is_peak_season": 0,
             "main_category": r_cat,
             "customer_state": "RJ",
         }

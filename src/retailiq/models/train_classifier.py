@@ -47,6 +47,9 @@ def get_feature_columns() -> tuple[list[str], list[str]]:
         "freight_ratio",
         "distance_km",
         "same_state",
+        "seller_bad_review_rate",
+        "seller_order_count",
+        "is_peak_season",
     ]
     cat_cols = ["main_category", "customer_state"]
     return num_cols, cat_cols
@@ -83,7 +86,6 @@ def train_and_evaluate_classifier():
 
     preprocessor = build_preprocessing_pipeline(num_cols, cat_cols)
 
-    # Scale positive class weight for imbalanced target (~12.8% positive class)
     scale_pos_weight = (len(y_train) - sum(y_train)) / sum(y_train)
 
     candidate_models = {

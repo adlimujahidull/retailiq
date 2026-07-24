@@ -24,6 +24,9 @@ class OrderPredictRequest(BaseModel):
     freight_ratio: float = Field(..., description="Freight ratio relative to total cost", json_schema_extra={"example": 0.13})
     distance_km: float = Field(..., description="Geographic distance between seller and buyer in km", json_schema_extra={"example": 350.0})
     same_state: int = Field(1, description="1 if seller and buyer are in the same state, else 0", json_schema_extra={"example": 1})
+    seller_bad_review_rate: float = Field(0.128, description="Historical bad review rate of seller", json_schema_extra={"example": 0.12})
+    seller_order_count: int = Field(10, description="Total order volume of seller", json_schema_extra={"example": 15})
+    is_peak_season: int = Field(0, description="1 if ordered during peak e-commerce season (Nov-Dec), else 0", json_schema_extra={"example": 0})
     main_category: str = Field("health_beauty", description="Product category name", json_schema_extra={"example": "health_beauty"})
     customer_state: str = Field("SP", description="Customer state code", json_schema_extra={"example": "SP"})
 

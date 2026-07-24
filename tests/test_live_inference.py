@@ -32,6 +32,9 @@ def test_full_inference_pipeline():
             "freight_ratio": 0.15,
             "distance_km": 680.0,
             "same_state": 0,
+            "seller_bad_review_rate": 0.22,
+            "seller_order_count": 25,
+            "is_peak_season": 1,
             "main_category": "health_beauty",
             "customer_state": "RJ",
         }

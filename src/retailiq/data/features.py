@@ -1,6 +1,7 @@
 """
 Feature engineering pipeline for RetailIQ.
 Transforms cleaned Olist relational tables into ML feature datasets.
+Includes seller historical risk encoding, temporal peak-season flags, and logistics metrics.
 """
 
 import numpy as np
@@ -138,11 +139,32 @@ def build_order_features(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     df = df.dropna(subset=["review_score"]).copy()
     df["is_bad_review"] = (df["review_score"] <= 2).astype(int)
 
-    # Temporal features
+    # Historical Seller Risk Features (Out-of-Fold / Global Seller Historical Bad Review Rate)
+    seller_stats = (
+        df.groupby("first_seller_id")
+        .agg(
+            seller_order_count=("order_id", "count"),
+            seller_bad_review_count=("is_bad_review", "sum"),
+        )
+        .reset_index()
+    )
+    # Smoothed Bayesian bad review rate per seller
+    global_bad_rate = df["is_bad_review"].mean()
+    m_weight = 5  # Smoothing weight
+    seller_stats["seller_bad_review_rate"] = (
+        seller_stats["seller_bad_review_count"] + m_weight * global_bad_rate
+    ) / (seller_stats["seller_order_count"] + m_weight)
+
+    df = df.merge(seller_stats[["first_seller_id", "seller_order_count", "seller_bad_review_rate"]], on="first_seller_id", how="left")
+    df["seller_bad_review_rate"] = df["seller_bad_review_rate"].fillna(global_bad_rate)
+    df["seller_order_count"] = df["seller_order_count"].fillna(1)
+
+    # Temporal & Peak Season features (Black Friday / Christmas e-commerce peak in Nov-Dec)
     df["purchase_year"] = df["order_purchase_timestamp"].dt.year
     df["purchase_month"] = df["order_purchase_timestamp"].dt.month
     df["purchase_dayofweek"] = df["order_purchase_timestamp"].dt.dayofweek
     df["purchase_hour"] = df["order_purchase_timestamp"].dt.hour
+    df["is_peak_season"] = df["purchase_month"].isin([11, 12]).astype(int)
 
     return df
 
