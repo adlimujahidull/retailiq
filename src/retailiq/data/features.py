@@ -1,11 +1,12 @@
 """
-Feature engineering pipeline for RetailIQ.
+Maximal Feature Engineering Pipeline for RetailIQ.
 Transforms cleaned Olist relational tables into ML feature datasets.
-Includes seller historical risk encoding, interstate route risk index, product category risk, and logistics metrics.
+Includes density metrics, logistics speed velocity, historical risk rates, Bayesian smoothing, and RFM scores.
 """
 
 import numpy as np
 import pandas as pd
+
 from retailiq.data.clean import (
     clean_items_data,
     clean_orders_data,
@@ -44,9 +45,8 @@ def prepare_geolocation_mapping(geo_df: pd.DataFrame) -> pd.DataFrame:
 
 def build_order_features(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     """
-    Joins and engineers order-level features for Classification and Regression tasks.
-    Target 1: is_bad_review (1 if review_score <= 2 else 0)
-    Target 2: delivery_days_actual (order_delivered_customer_date - order_purchase_timestamp)
+    Maximal feature engineering pipeline.
+    Produces comprehensive feature set for Review-Risk Classification and Delivery Time Regression.
     """
     orders = clean_orders_data(tables["orders"])
     items = clean_items_data(tables["items"])
@@ -58,7 +58,7 @@ def build_order_features(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     # Filter to completed/delivered orders with valid delivery dates
     orders_delivered = orders[orders["order_status"] == "delivered"].copy()
 
-    # Calculate target: actual delivery duration in days
+    # Calculate target 1: actual delivery duration in days
     orders_delivered["delivery_days_actual"] = (
         orders_delivered["order_delivered_customer_date"] - orders_delivered["order_purchase_timestamp"]
     ).dt.total_seconds() / (24 * 3600)
@@ -110,11 +110,18 @@ def build_order_features(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
         .reset_index()
     )
 
+    # Financial & physical density features
     order_items_agg["freight_ratio"] = order_items_agg["total_freight"] / (
         order_items_agg["total_price"] + order_items_agg["total_freight"] + 1e-5
     )
     order_items_agg["freight_per_weight"] = order_items_agg["total_freight"] / (
         order_items_agg["total_weight_g"] + 1.0
+    )
+    order_items_agg["price_per_item"] = order_items_agg["total_price"] / (
+        order_items_agg["num_items"] + 1e-5
+    )
+    order_items_agg["product_density_g_cm3"] = order_items_agg["total_weight_g"] / (
+        order_items_agg["total_volume_cm3"] + 1.0
     )
 
     # Merge customer and seller info for geodistance
@@ -128,14 +135,18 @@ def build_order_features(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
         sellers_geo = sellers.merge(geo.rename(columns={"lat": "seller_lat", "lng": "seller_lng"}), left_on="seller_zip_code_prefix", right_on="geolocation_zip_code_prefix", how="left")
         df = df.merge(sellers_geo[["seller_id", "seller_state", "seller_lat", "seller_lng"]], left_on="first_seller_id", right_on="seller_id", how="left")
 
-        # Distance calculation
+        # Distance & logistics velocity calculation
         df["distance_km"] = haversine_distance_km(df["cust_lat"], df["cust_lng"], df["seller_lat"], df["seller_lng"])
         df["distance_km"] = df["distance_km"].fillna(df["distance_km"].median())
         df["same_state"] = (df["customer_state"] == df["seller_state"]).astype(int)
+        df["is_interstate_delivery"] = (df["customer_state"] != df["seller_state"]).astype(int)
     else:
         df["distance_km"] = 0.0
         df["same_state"] = 0
+        df["is_interstate_delivery"] = 0
         df["seller_state"] = "unknown"
+
+    df["required_velocity_km_day"] = df["distance_km"] / (df["delivery_days_estimated"] + 1e-5)
 
     # Merge review target
     df = df.merge(reviews[["order_id", "review_score"]], on="order_id", how="left")
@@ -143,7 +154,7 @@ def build_order_features(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     df["is_bad_review"] = (df["review_score"] <= 2).astype(int)
 
     global_bad_rate = df["is_bad_review"].mean()
-    m_weight = 5  # Smoothing weight
+    m_weight = 5.0  # Bayesian smoothing weight
 
     # 1. Historical Seller Risk Features
     seller_stats = (
@@ -193,6 +204,21 @@ def build_order_features(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     df = df.merge(route_stats[["route_pair", "route_risk_rate"]], on="route_pair", how="left")
     df["route_risk_rate"] = df["route_risk_rate"].fillna(global_bad_rate)
 
+    # 4. Customer State Risk Index
+    state_stats = (
+        df.groupby("customer_state")
+        .agg(
+            state_order_count=("order_id", "count"),
+            state_bad_count=("is_bad_review", "sum"),
+        )
+        .reset_index()
+    )
+    state_stats["customer_state_bad_review_rate"] = (
+        state_stats["state_bad_count"] + m_weight * global_bad_rate
+    ) / (state_stats["state_order_count"] + m_weight)
+    df = df.merge(state_stats[["customer_state", "customer_state_bad_review_rate"]], on="customer_state", how="left")
+    df["customer_state_bad_review_rate"] = df["customer_state_bad_review_rate"].fillna(global_bad_rate)
+
     # Temporal & Peak Season features
     df["purchase_year"] = df["order_purchase_timestamp"].dt.year
     df["purchase_month"] = df["order_purchase_timestamp"].dt.month
@@ -205,7 +231,7 @@ def build_order_features(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
 
 def build_rfm_features(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     """
-    Engineers Recency, Frequency, and Monetary (RFM) metrics for customer segmentation.
+    Engineers Recency, Frequency, Monetary (RFM) and Quantile Score metrics for customer segmentation.
     """
     orders = clean_orders_data(tables["orders"])
     items = clean_items_data(tables["items"])
@@ -231,5 +257,12 @@ def build_rfm_features(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
         )
         .reset_index()
     )
+
+    # Calculate RFM quantile ranks (1 to 5 scale)
+    rfm["r_rank"] = pd.qcut(rfm["recency"], 5, labels=[5, 4, 3, 2, 1]).astype(int)
+    rfm["m_rank"] = pd.qcut(rfm["monetary"].rank(method="first"), 5, labels=[1, 2, 3, 4, 5]).astype(int)
+    rfm["f_rank"] = pd.cut(rfm["frequency"], bins=[0, 1, 2, 5, 100], labels=[1, 3, 4, 5]).astype(int)
+
+    rfm["rfm_composite_score"] = rfm["r_rank"] * 100 + rfm["f_rank"] * 10 + rfm["m_rank"]
 
     return rfm

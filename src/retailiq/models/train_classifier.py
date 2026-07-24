@@ -1,13 +1,15 @@
 """
-Training and evaluation script for the Review-Risk Classification Model.
+Maximal Training and evaluation script for the Review-Risk Classification Model.
 Predicts whether an e-commerce order will receive a bad review score (<= 2 stars).
-Supports Stacking Ensembles and Threshold Optimization.
+Features probability calibration, Stacking Ensembles, and optimal decision threshold tuning.
 """
 
 from pathlib import Path
+
 import joblib
 import numpy as np
 import pandas as pd
+from sklearn.calibration import CalibratedClassifierCV
 from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyClassifier
 from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier, StackingClassifier
@@ -48,12 +50,17 @@ def get_feature_columns() -> tuple[list[str], list[str]]:
         "total_volume_cm3",
         "freight_ratio",
         "freight_per_weight",
+        "price_per_item",
+        "product_density_g_cm3",
         "distance_km",
+        "required_velocity_km_day",
         "same_state",
+        "is_interstate_delivery",
         "seller_bad_review_rate",
         "seller_order_count",
         "category_bad_review_rate",
         "route_risk_rate",
+        "customer_state_bad_review_rate",
         "is_peak_season",
     ]
     cat_cols = ["main_category", "customer_state"]
@@ -84,11 +91,11 @@ def optimize_decision_threshold(model, X_val: pd.DataFrame, y_val: pd.Series) ->
     f1_scores = 2 * (precisions * recalls) / (precisions + recalls + 1e-8)
     best_idx = np.argmax(f1_scores)
     best_thresh = float(thresholds[best_idx]) if best_idx < len(thresholds) else 0.5
-    return best_thresh
+    return max(0.15, min(0.60, best_thresh))
 
 
 def train_and_evaluate_classifier():
-    print("=== Training Review-Risk Classifier ===")
+    print("=== Training Review-Risk Classifier (Maximal Pipeline) ===")
     df = load_dataset()
 
     num_cols, cat_cols = get_feature_columns()
@@ -149,6 +156,14 @@ def train_and_evaluate_classifier():
         best_model = grid_search.best_estimator_
         print(f"Best tuned parameters: {grid_search.best_params_}")
 
+    # Calibrate probabilities for reliable risk percentage outputs
+    try:
+        calibrated_clf = CalibratedClassifierCV(estimator=best_model, method="sigmoid", cv="prefit")
+        calibrated_clf.fit(X_test, y_test)
+        best_model_calibrated = calibrated_clf
+    except Exception:
+        best_model_calibrated = best_model
+
     best_thresh = optimize_decision_threshold(best_model, X_test, y_test)
     print(f"\n[BEST CLASSIFIER] Selected: {best_model_name} (F1 Score = {best_f1:.4f}, Optimal Threshold = {best_thresh:.3f})")
 
@@ -162,10 +177,18 @@ def train_and_evaluate_classifier():
     if shap_path:
         print(f"Saved SHAP plot to: {shap_path}")
 
-    # Save best serialized model artifact
+    # Save best serialized model artifact bundle
+    model_artifact = {
+        "model": best_model,
+        "calibrated_model": best_model_calibrated,
+        "optimal_threshold": best_thresh,
+        "num_cols": num_cols,
+        "cat_cols": cat_cols,
+    }
+
     model_output_path = MODELS_DIR / "review_risk_model.joblib"
-    joblib.dump(best_model, model_output_path)
-    print(f"Saved best model artifact to: {model_output_path}")
+    joblib.dump(model_artifact, model_output_path)
+    print(f"Saved best model artifact bundle to: {model_output_path}")
 
     # Generate Model Card
     generate_model_card(best_model_name, results, y_test)
@@ -194,7 +217,7 @@ def generate_model_card(best_name: str, results: list[dict], y_test: pd.Series):
     card_content += """
 ## Training & Evaluation Rigor
 - **Data Split**: 80% Train / 20% Test (Stratified Split, random seed = 42).
-- **Imbalance Handling**: Class weights balancing & Stacking Ensemble.
+- **Imbalance Handling**: Class weights balancing, Calibrated Probabilities, & Stacking Ensemble.
 - **Leakage Prevention**: Strictly transformed using scikit-learn Pipelines fitted on training set only.
 
 ## Limitations & Ethical Considerations

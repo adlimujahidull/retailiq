@@ -94,12 +94,19 @@ def predict_review_risk(request: OrderPredictRequest):
     if "classifier" not in loaded_models:
         raise HTTPException(status_code=503, detail="Review-risk classifier model artifact not loaded.")
 
-    clf = loaded_models["classifier"]
+    clf_obj = loaded_models["classifier"]
+    if isinstance(clf_obj, dict):
+        clf = clf_obj.get("calibrated_model") or clf_obj.get("model")
+        thresh = clf_obj.get("optimal_threshold", 0.5)
+    else:
+        clf = clf_obj
+        thresh = 0.5
+
     input_df = pd.DataFrame([request.model_dump()])
 
     try:
         proba = float(clf.predict_proba(input_df)[0][1])
-        pred = int(proba >= 0.5)
+        pred = int(proba >= thresh)
 
         if proba >= 0.6:
             risk = "HIGH"
@@ -123,7 +130,8 @@ def predict_delivery_time(request: OrderPredictRequest):
     if "regressor" not in loaded_models:
         raise HTTPException(status_code=503, detail="Delivery-time regressor model artifact not loaded.")
 
-    reg = loaded_models["regressor"]
+    reg_obj = loaded_models["regressor"]
+    reg = reg_obj["model"] if isinstance(reg_obj, dict) else reg_obj
     input_df = pd.DataFrame([request.model_dump()])
 
     try:

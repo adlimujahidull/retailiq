@@ -1,9 +1,12 @@
 """
 Streamlit Dashboard for RetailIQ Operations & ML Insights.
+Supports Single Order Predictions, Batch Order Scoring, Delivery Estimations, Customer Segmentation, and Model Cards.
 """
 
 import os
 from pathlib import Path
+
+import pandas as pd
 import requests
 import streamlit as st
 
@@ -75,9 +78,10 @@ else:
     def_price, def_freight, def_dist, def_est, def_app, def_items, def_srisk, def_peak = 150.0, 22.5, 450.0, 15.0, 1.5, 1, 0.12, 0
 
 # Navigation Tabs
-tab1, tab2, tab3, tab4 = st.tabs(
+tab1, tab2, tab3, tab4, tab5 = st.tabs(
     [
-        "⚠️ Order Review-Risk Predictor",
+        "⚠️ Single Order Risk Predictor",
+        "⚡ Bulk / Batch Order Scoring",
         "🚚 Delivery Time Estimator",
         "🎯 Customer Segmentation",
         "📊 Visual Analytics & Model Cards",
@@ -111,6 +115,8 @@ with tab1:
 
     freight_ratio = total_freight / (total_price + total_freight + 1e-5)
     freight_per_weight = total_freight / (800.0 + 1.0)
+    price_per_item = total_price / float(num_items)
+    product_density = 800.0 / (3000.0 + 1.0)
 
     if st.button("🔍 Predict Order Risk & Generate AI Insights", type="primary"):
         order_payload = {
@@ -125,12 +131,17 @@ with tab1:
             "total_volume_cm3": 3000.0,
             "freight_ratio": float(freight_ratio),
             "freight_per_weight": float(freight_per_weight),
+            "price_per_item": float(price_per_item),
+            "product_density_g_cm3": float(product_density),
             "distance_km": float(distance_km),
+            "required_velocity_km_day": float(distance_km / (delivery_days_est + 1e-5)),
             "same_state": 1 if same_state else 0,
+            "is_interstate_delivery": 0 if same_state else 1,
             "seller_bad_review_rate": float(seller_bad_review_rate),
             "seller_order_count": 15,
             "category_bad_review_rate": 0.128,
             "route_risk_rate": 0.128,
+            "customer_state_bad_review_rate": 0.128,
             "is_peak_season": 1 if is_peak_season else 0,
             "main_category": main_category,
             "customer_state": customer_state,
@@ -184,6 +195,63 @@ with tab1:
             st.error(f"Could not connect to API server at {API_URL}: {e}")
 
 with tab2:
+    st.subheader("⚡ Bulk / Batch Order Scoring Engine")
+    st.write("Score batch order manifests simultaneously for operations planning.")
+
+    if st.button("🚀 Score 10 Sample Batch Orders"):
+        sample_batch = [
+            {"order_id": f"ORD-100{i}", "total_price": 50.0 + i * 30, "total_freight": 10.0 + i * 4, "distance_km": 100.0 + i * 150, "delivery_days_estimated": 7.0 + i * 2, "seller_bad_review_rate": 0.05 if i % 2 == 0 else 0.28, "main_category": "health_beauty", "customer_state": "SP"}
+            for i in range(1, 11)
+        ]
+
+        batch_results = []
+        for ord_data in sample_batch:
+            payload = {
+                "delivery_days_estimated": ord_data["delivery_days_estimated"],
+                "approval_hours": 2.0,
+                "num_items": 1,
+                "num_unique_products": 1,
+                "num_sellers": 1,
+                "total_price": ord_data["total_price"],
+                "total_freight": ord_data["total_freight"],
+                "total_weight_g": 500.0,
+                "total_volume_cm3": 2000.0,
+                "freight_ratio": ord_data["total_freight"] / (ord_data["total_price"] + ord_data["total_freight"]),
+                "freight_per_weight": ord_data["total_freight"] / 501.0,
+                "price_per_item": ord_data["total_price"],
+                "product_density_g_cm3": 0.25,
+                "distance_km": ord_data["distance_km"],
+                "required_velocity_km_day": ord_data["distance_km"] / ord_data["delivery_days_estimated"],
+                "same_state": 1,
+                "is_interstate_delivery": 0,
+                "seller_bad_review_rate": ord_data["seller_bad_review_rate"],
+                "seller_order_count": 20,
+                "category_bad_review_rate": 0.128,
+                "route_risk_rate": 0.128,
+                "customer_state_bad_review_rate": 0.128,
+                "is_peak_season": 0,
+                "main_category": ord_data["main_category"],
+                "customer_state": ord_data["customer_state"],
+            }
+            try:
+                res = requests.post(f"{API_URL}/predict/review-risk", json=payload, timeout=5)
+                if res.status_code == 200:
+                    rjson = res.json()
+                    batch_results.append({
+                        "Order ID": ord_data["order_id"],
+                        "Price (BRL)": ord_data["total_price"],
+                        "Freight (BRL)": ord_data["total_freight"],
+                        "Distance (km)": ord_data["distance_km"],
+                        "Bad Review Risk": f"{rjson['bad_review_probability']:.1%}",
+                        "Risk Flag": rjson["risk_level"],
+                    })
+            except Exception:
+                pass
+
+        if batch_results:
+            st.dataframe(pd.DataFrame(batch_results), use_container_width=True)
+
+with tab3:
     st.subheader("Delivery Duration Estimator (Regression)")
     st.write("Predict actual shipping delivery duration in days using logistics & location variables.")
 
@@ -208,12 +276,17 @@ with tab2:
             "total_volume_cm3": 4000.0,
             "freight_ratio": 0.14,
             "freight_per_weight": 25.0 / (float(r_weight) + 1.0),
+            "price_per_item": 150.0,
+            "product_density_g_cm3": float(r_weight) / 4001.0,
             "distance_km": float(r_dist),
+            "required_velocity_km_day": float(r_dist) / float(r_est),
             "same_state": 0,
+            "is_interstate_delivery": 1,
             "seller_bad_review_rate": 0.12,
             "seller_order_count": 10,
             "category_bad_review_rate": 0.128,
             "route_risk_rate": 0.128,
+            "customer_state_bad_review_rate": 0.128,
             "is_peak_season": 0,
             "main_category": r_cat,
             "customer_state": "RJ",
@@ -228,7 +301,7 @@ with tab2:
         except Exception as e:
             st.error(f"Error connecting to API: {e}")
 
-with tab3:
+with tab4:
     st.subheader("RFM Customer Segmentation Engine (K-Means)")
 
     c_col1, c_col2, c_col3 = st.columns(3)
@@ -249,7 +322,7 @@ with tab3:
         except Exception as e:
             st.error(f"Error connecting to API: {e}")
 
-with tab4:
+with tab5:
     st.subheader("Visual Analytics & Model Governance")
     vcol1, vcol2 = st.columns(2)
 
