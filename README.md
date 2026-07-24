@@ -9,13 +9,13 @@
 
 ---
 
-## 🚀 Key Platform Capabilities
+## 🚀 Key Platform Capabilities (Maximal Release)
 
-1. **Review-Risk Classifier (Classification)**: Identifies incoming high-risk orders likely to result in poor review ratings ($\le 2$ stars) with Bayesian seller historical risk encoding, interstate route risk index, peak-season temporal flags, Stacking Ensembles, and optimal decision threshold tuning.
+1. **Review-Risk Classifier (Classification)**: Identifies incoming high-risk orders likely to result in poor review ratings ($\le 2$ stars) with 25 engineered features (product density, required velocity, Bayesian historical seller risk, route risk index, state risk rates, peak-season flags, Stacking Ensembles, Calibrated Probabilities, and optimal decision threshold tuning).
 2. **Delivery Duration Estimator (Regression)**: Accurately estimates actual shipping delivery time in days using seller-buyer Haversine distances, freight metrics, and package dimensions.
 3. **Customer Segmentation Engine (Clustering)**: Groups customers into actionable business personas (e.g. *High-Value Champions*, *At-Risk High Spenders*, *Recent Active Low-Spend*, *Dormant/Churned*) using log-standardized RFM (Recency, Frequency, Monetary) analytics via K-Means.
 4. **FastAPI Serving Layer**: Production-grade RESTful API with Pydantic schema validation and automatic Swagger documentation.
-5. **Streamlit Operations Dashboard**: Interactive visual web interface for non-technical stakeholders with 1-click sample order presets, real-time risk gauges, SHAP driver inspection, and segment breakdowns.
+5. **Streamlit Operations Dashboard**: Interactive visual web interface supporting **Single Order Predictions**, **Batch Order Scoring**, real-time risk gauges, SHAP driver inspection, and segment breakdowns.
 6. **LLM Explainer**: Translates complex model probabilities and SHAP driver metrics into plain-English narratives and recommended customer service actions.
 7. **MLOps Rigor**: Automated unit testing with `pytest`, code quality linting with `ruff`, and CI workflow setup.
 
@@ -25,7 +25,7 @@
 
 ```mermaid
 flowchart LR
-    A[Raw Olist CSVs] --> B[Data Pipeline<br/>clean + validate + feature engineering]
+    A[Raw Olist CSVs] --> B[Data Pipeline<br/>clean + validate + 25 features]
     B --> C[(Feature Store<br/>parquet / DuckDB)]
     C --> D[ML Training<br/>sklearn pipelines]
     D --> E[(Model Registry<br/>MLflow / joblib)]
@@ -48,11 +48,11 @@ flowchart LR
 | Model | Accuracy | Precision | Recall | F1-Score | ROC-AUC | PR-AUC |
 |-------|----------|-----------|--------|----------|---------|--------|
 | Baseline (Dummy) | 87.19% | 0.00% | 0.00% | 0.0000 | 0.5000 | 0.1281 |
-| **Logistic Regression (Tuned)** 🏆 | **67.92%** | **22.75%** | **60.81%** | **0.3313** | **0.7156** | **0.2678** |
-| Gradient Boosting | 87.15% | 36.80% | 4.64% | 0.0825 | **0.7246** | **0.2721** |
-| Stacking Ensemble (LR+RF+XGB) | 87.16% | 37.10% | 4.52% | 0.0805 | 0.7213 | 0.2704 |
-| XGBoost Classifier | 73.12% | 23.35% | 53.52% | 0.3252 | 0.6933 | 0.2541 |
-| Random Forest | 86.80% | 27.12% | 3.18% | 0.0569 | 0.6881 | 0.2425 |
+| **Logistic Regression (Tuned)** 🏆 | **67.60%** | **22.84%** | **61.10%** | **0.3338** | **0.7154** | **0.2680** |
+| Gradient Boosting | 87.16% | 36.85% | 4.68% | 0.0831 | **0.7251** | **0.2725** |
+| Stacking Ensemble (LR+RF+XGB) | 87.15% | 37.05% | 4.36% | 0.0780 | 0.7209 | 0.2700 |
+| XGBoost Classifier | 73.10% | 23.30% | 52.63% | 0.3219 | 0.6940 | 0.2538 |
+| Random Forest | 86.82% | 27.20% | 3.42% | 0.0608 | 0.6870 | 0.2418 |
 
 *Artifacts generated*: [Confusion Matrix](file:///c:/Users/ASUS%20TUF/Documents/ML%20Project/reports/figures/confusion_matrix_logisticregression.png) | [SHAP Feature Summary](file:///c:/Users/ASUS%20TUF/Documents/ML%20Project/reports/figures/shap_summary_logisticregression.png)
 
