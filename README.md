@@ -11,11 +11,11 @@
 
 ## 🚀 Key Platform Capabilities
 
-1. **Review-Risk Classifier (Classification)**: Identifies incoming high-risk orders likely to result in poor review ratings ($\le 2$ stars) with stratified cross-validation and class-imbalance handling.
+1. **Review-Risk Classifier (Classification)**: Identifies incoming high-risk orders likely to result in poor review ratings ($\le 2$ stars) with Bayesian seller historical risk encoding, peak-season temporal flags, stratified cross-validation, and class-imbalance handling.
 2. **Delivery Duration Estimator (Regression)**: Accurately estimates actual shipping delivery time in days using seller-buyer Haversine distances, freight metrics, and package dimensions.
 3. **Customer Segmentation Engine (Clustering)**: Groups customers into actionable business personas (e.g. *High-Value Champions*, *At-Risk High Spenders*, *Recent Active Low-Spend*, *Dormant/Churned*) using log-standardized RFM (Recency, Frequency, Monetary) analytics via K-Means.
 4. **FastAPI Serving Layer**: Production-grade RESTful API with Pydantic schema validation and automatic Swagger documentation.
-5. **Streamlit Operations Dashboard**: Interactive visual web interface for non-technical stakeholders to input order details, inspect SHAP driver impact, and view segment breakdowns.
+5. **Streamlit Operations Dashboard**: Interactive visual web interface for non-technical stakeholders with 1-click sample order presets, real-time risk gauges, SHAP driver inspection, and segment breakdowns.
 6. **LLM Explainer**: Translates complex model probabilities and SHAP driver metrics into plain-English narratives and recommended customer service actions.
 7. **MLOps Rigor**: Automated unit testing with `pytest`, code quality linting with `ruff`, and CI workflow setup.
 
@@ -42,15 +42,16 @@ flowchart LR
 
 ### 1. Review-Risk Classifier (`is_bad_review` $\le 2$ stars)
 - **Dataset Size**: 95,832 orders (Target Imbalance: 87.2% Good / 12.8% Bad)
-- **Selected Best Model**: **Logistic Regression (Balanced Class Weight)**
+- **Selected Best Model**: **Logistic Regression (GridSearchCV Tuned & Balanced)**
 - **Model Card Document**: [`models/model_card_classifier.md`](file:///c:/Users/ASUS%20TUF/Documents/ML%20Project/models/model_card_classifier.md)
 
 | Model | Accuracy | Precision | Recall | F1-Score | ROC-AUC | PR-AUC |
 |-------|----------|-----------|--------|----------|---------|--------|
 | Baseline (Dummy) | 87.19% | 0.00% | 0.00% | 0.0000 | 0.5000 | 0.1281 |
-| **Logistic Regression** 🏆 | **63.56%** | **18.78%** | **51.08%** | **0.2750** | **0.6308** | **0.1983** |
-| Random Forest | 86.85% | 23.36% | 2.16% | 0.0411 | 0.6375 | 0.2036 |
-| Gradient Boosting | 87.10% | 27.69% | 1.43% | 0.0278 | 0.6365 | 0.2016 |
+| **Logistic Regression (Tuned)** 🏆 | **68.21%** | **22.56%** | **59.88%** | **0.3283** | **0.7119** | **0.2642** |
+| XGBoost Classifier | 72.80% | 23.23% | 54.50% | 0.3260 | 0.6974 | 0.2580 |
+| Gradient Boosting | 87.12% | 34.62% | 4.11% | 0.0735 | 0.7200 | 0.2685 |
+| Random Forest | 86.82% | 27.65% | 3.67% | 0.0648 | 0.6900 | 0.2450 |
 
 *Artifacts generated*: [Confusion Matrix](file:///c:/Users/ASUS%20TUF/Documents/ML%20Project/reports/figures/confusion_matrix_logisticregression.png) | [SHAP Feature Summary](file:///c:/Users/ASUS%20TUF/Documents/ML%20Project/reports/figures/shap_summary_logisticregression.png)
 
