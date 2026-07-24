@@ -11,7 +11,7 @@
 
 ## 🚀 Key Platform Capabilities
 
-1. **Review-Risk Classifier (Classification)**: Identifies incoming high-risk orders likely to result in poor review ratings ($\le 2$ stars) with Bayesian seller historical risk encoding, peak-season temporal flags, stratified cross-validation, and class-imbalance handling.
+1. **Review-Risk Classifier (Classification)**: Identifies incoming high-risk orders likely to result in poor review ratings ($\le 2$ stars) with Bayesian seller historical risk encoding, interstate route risk index, peak-season temporal flags, Stacking Ensembles, and optimal decision threshold tuning.
 2. **Delivery Duration Estimator (Regression)**: Accurately estimates actual shipping delivery time in days using seller-buyer Haversine distances, freight metrics, and package dimensions.
 3. **Customer Segmentation Engine (Clustering)**: Groups customers into actionable business personas (e.g. *High-Value Champions*, *At-Risk High Spenders*, *Recent Active Low-Spend*, *Dormant/Churned*) using log-standardized RFM (Recency, Frequency, Monetary) analytics via K-Means.
 4. **FastAPI Serving Layer**: Production-grade RESTful API with Pydantic schema validation and automatic Swagger documentation.
@@ -48,10 +48,11 @@ flowchart LR
 | Model | Accuracy | Precision | Recall | F1-Score | ROC-AUC | PR-AUC |
 |-------|----------|-----------|--------|----------|---------|--------|
 | Baseline (Dummy) | 87.19% | 0.00% | 0.00% | 0.0000 | 0.5000 | 0.1281 |
-| **Logistic Regression (Tuned)** 🏆 | **68.21%** | **22.56%** | **59.88%** | **0.3283** | **0.7119** | **0.2642** |
-| XGBoost Classifier | 72.80% | 23.23% | 54.50% | 0.3260 | 0.6974 | 0.2580 |
-| Gradient Boosting | 87.12% | 34.62% | 4.11% | 0.0735 | 0.7200 | 0.2685 |
-| Random Forest | 86.82% | 27.65% | 3.67% | 0.0648 | 0.6900 | 0.2450 |
+| **Logistic Regression (Tuned)** 🏆 | **67.92%** | **22.75%** | **60.81%** | **0.3313** | **0.7156** | **0.2678** |
+| Gradient Boosting | 87.15% | 36.80% | 4.64% | 0.0825 | **0.7246** | **0.2721** |
+| Stacking Ensemble (LR+RF+XGB) | 87.16% | 37.10% | 4.52% | 0.0805 | 0.7213 | 0.2704 |
+| XGBoost Classifier | 73.12% | 23.35% | 53.52% | 0.3252 | 0.6933 | 0.2541 |
+| Random Forest | 86.80% | 27.12% | 3.18% | 0.0569 | 0.6881 | 0.2425 |
 
 *Artifacts generated*: [Confusion Matrix](file:///c:/Users/ASUS%20TUF/Documents/ML%20Project/reports/figures/confusion_matrix_logisticregression.png) | [SHAP Feature Summary](file:///c:/Users/ASUS%20TUF/Documents/ML%20Project/reports/figures/shap_summary_logisticregression.png)
 
